@@ -1,5 +1,4 @@
 ---
-
 - name: Query database for user API_KEY 
   become: true
   become_user: postgres
@@ -14,12 +13,28 @@
   get_url:
     url: https://raw.githubusercontent.com/Laniakea-elixir-it/Scripts/python3/galaxy_tools/py3_manage_bootstrap_user.py
     dest: "{{ laniakea_galaxy_server_dir }}/manage_bootstrap_user.py"
-    mode: 775
+    mode: 0755
   when: result.failed or not result.query_result[0].exists
 
+- name: Get admin_password from vault if available
+  set_fact:
+    GALAXY_ADMIN_PASSWORD: '{{ admin_password }}'
+  no_log: True
+  when: admin_password is defined
+
+- name: Create random admin user api key
+  set_fact:
+    GALAXY_ADMIN_API_KEY: "{{ lookup('community.general.random_string', length=50, special=false) }}"
+  no_log: True
+  when: galaxy_admin_api_key == "random"
+
+- name: Set custom admin user api key
+  set_fact:
+    GALAXY_ADMIN_API_KEY: "{{ galaxy_admin_api_key }}"
+  no_log: True
+  when: galaxy_admin_api_key != "random"
+
 - name: Create galaxy user with API_KEY to install tools
-  # become: true
-  # become_user: galaxy
   shell:
     cmd: '. {{ laniakea_galaxy_venv_dir }}/bin/activate; 
           python3 manage_bootstrap_user.py
@@ -30,5 +45,3 @@
           -a {{ GALAXY_ADMIN_API_KEY }}'
     chdir: "{{ laniakea_galaxy_server_dir }}"
   when: result.failed or not result.query_result[0].exists
-
-#for centos change . to source if the task fail

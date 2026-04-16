@@ -2,7 +2,28 @@
 #check if conda exist in export to do not extract the file 
 #testing phase task
 
-- name: check flavor file  existence 
+#______________________________________
+### Add CVMFS for tools
+
+- name: Download tools.elixir-italy-cvmfs config file
+  become: true
+  become_user: root
+  get_url:
+    url: 'https://raw.githubusercontent.com/Laniakea-elixir-it/tools-laniakea-cvmfs/main/{{ item.conf_file }}/{{ restore_cvmfs_repository}}.{{ item.ext }}'
+    dest: '/etc/cvmfs/{{ item.dest_dir }}/{{ restore_cvmfs_repository}}.{{ item.ext }}'
+    mode: '444'
+  with_items:
+    - { conf_file: cvmfs_server_config_files , dest_dir: config.d , ext: conf}
+    - { conf_file: cvmfs_server_keys , dest_dir: keys , ext: pub }
+
+- name: probe tools.elixir-italy-cvmfs
+  shell:
+    cmd: 'cvmfs_config probe {{ restore_cvmfs_repository }}'
+
+#______________________________________
+### Restore flavor
+
+- name: check flavor file existence 
   stat: 
     path: "/tmp/{{ galaxy_flavor }}"
   register: flavor
@@ -22,27 +43,40 @@
     mode: u=rwx,g=rw,o=r
   when: not flavor.stat.exists
 
-- name: create/check destinations
-  file:
-    path: "{{ item }}"
-    state: directory
-    mode: '0755'  
-  with_items:
-    - "{{ tool_deps_path }}"
-    - "{{ shed_tool_destination }}"
+#- name: create/check destinations
+#  file:
+#    path: "{{ item }}"
+#    state: directory
+#    mode: '0755'  
+#  with_items:
+#    - "{{ tool_deps_path }}"
+#    - "{{ shed_tool_destination }}"
+
+- name: Parse galaxy_flavor string
+  set_fact:
+    package: "{{ galaxy_flavor }}"
+    image: "{{ galaxy_flavor.split('__')[0] }}"
+    galaxy_release: "{{ galaxy_flavor.split('__')[1] }}"
+    galaxy_flavor_name: "{{ galaxy_flavor.split('__')[2] }}"
+    galaxy_flavor_version: "{{ galaxy_flavor.split('__')[3] }}"
 
 - name: run python script to restore flavor
   become: true
-  command: /tmp/express-cvmfs-restore.py -f {{ galaxy_flavor }} 
+  command: /tmp/express-cvmfs-restore.py -f {{ galaxy_flavor_name }} -p {{ package }}
   when: not flavor.stat.exists
   register: restore_script
+
+- name: check if dir workflows exists
+  stat: 
+    path: "/cvmfs/{{ restore_cvmfs_repository }}/dump/{{ gaalaxy_flavor_name }}/workflows"
+  register: workflows
 
 - name: install workflows  
   become: true
   become_user: galaxy
   shell: '. {{ laniakea_galaxy_venv_dir }}/bin/activate && workflow-install \
-  -w /cvmfs/elixir-italy.galaxy.refdata/express-dump/{{ galaxy_flavor }}/workflows \ 
+  -w {{ workflows.stat.path }} \ 
   -a {{ GALAXY_ADMIN_API_KEY }} -g http://localhost:80'
-  when: restore_script is changed
+  when: workflows.stat.exists
   tags:
     - workflows

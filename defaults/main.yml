@@ -2,7 +2,7 @@
 # defaults file for ansible-role-lanikea-restore
 
 # Galaxy instance description
-galaxy_instance_description: "ELIXIR-Express"
+galaxy_instance_description: "laniakea-express"
 
 # Path to install the Galaxy software
 galaxy_FS_path: /home/galaxy
@@ -31,18 +31,35 @@ laniakea_galaxy_config_file: '{{ laniakea_galaxy_config_dir }}/galaxy.yml'
 # Galaxy server directory path
 laniakea_galaxy_server_dir: '{{ galaxy_install_path }}/server'
 
+# User and group name for Galaxy user
+laniakea_galaxy_user: galaxy 
+laniakea_galaxy_group: galaxy
+
+# Postgresql service name
+postgresql_version: '12'
+postgresql_service: 'postgresql-{{ postgresql_version }}'
+
 #______________________________________
 # flavor restore
 
 # Galaxy flavor to restore 
-galaxy_flavor: galaxy-testing
+galaxy_flavor: galaxy-minimal
 
+# Galaxy flavor version to restore
+galaxy_flavor_version: 1 
 # Destination of tool repository
-shed_tool_destination: '/export/tool_deps'
+shed_tool_destination: '/home/galaxy/galaxy/var/shed_tools'
 
 # cvmfs that contain the flavor packages
-restore_cvmfs_repository: elixir-italy.galaxy.refdata
+restore_cvmfs_repository: tools.elixir-italy-cvmfs
 
+# Galaxy version needs to be set in the form of comma separated galaxy-express image version and galaxy release,
+# e.g. galaxy-express_v4.0.0,release_21.09,
+# in order to pass to the role the right image,galaxy_release configuration.
+# The variables will be correctly set in the restore recipe.
+galaxy_version: release_20.05
+# Express vanilla galaxy image id
+image: "galaxy-express_v3.0.2"
 #______________________________________
 # Galaxy administrator
 
@@ -55,13 +72,14 @@ GALAXY_ADMIN_PASSWORD: galaxy_admin_password
 
 # Galaxy administrator API_KEY. https://wiki.galaxyproject.org/Admin/API
 # Please note that this key acts as an alternate means to access your account, and should be treated with the same care as your login password. To be changed by the administrator.
-GALAXY_ADMIN_API_KEY: galaxy_admin_api_key
+galaxy_admin_api_key: random
 
 # Galaxy administrator e-mail address
 GALAXY_ADMIN_EMAIL: admin@server.com
 
 # Reference data cvmfs
 ref_data_cvmfs_server: data.galaxyproject.org
+enable_elixir_it_cvmfs: false
 
 #_____________________________________
 ## Job_conf variables
@@ -70,8 +88,18 @@ galaxy_local_slot: 2
 galaxy_registered_concurrent_jobs: 2
 galaxy_unregistered_concurrent_jobs: 0
 galaxy_instance_codename: galaxy
-galaxy_lrms: local
+# galaxy_runner used by Galaxy.
+# Currently supported:
+# - local_env: for standard python backend
+# - condor: for HTCondor backend.
+galaxy_runner: local_env
+galaxy_lrms: local #TODO remove
 
 #_____________________________________
-# uwsgi
-uwsgi_mode: mule
+# Interactive tools
+gie_proxy:
+  session_path: /home/galaxy/galaxy/var/interactivetools_map.sqlite
+gie_proxy_port: 8000
+enable_interactive_tools: false
+
+
